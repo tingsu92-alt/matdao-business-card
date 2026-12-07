@@ -12,26 +12,35 @@ const BRAND = {
   slogan:'',sloganEn:'',
 };
 const DEFAULT_LAYOUT = {
-  logo:[7,9,40.48,7.92], name:[7,35,56,8.5], role:[7,48,56,4.7],
-  company:[7,74,56,5.5], companyEn:[7,78,56,5.5], affiliation:[7,57,56,3.8],
-  phone:[7,58,56,3.6], website:[62,62.5,28,3.85], email:[62,69,28,3.8],
-  address:[7,82,86,3.6], addressEn:[7,86,86,3.25],
-  slogan:[7,96,86,2.5], qr:[68.49,38.5,11.025,19.32],
+  logo:[50,9,40.48,7.92],
+  name:[7,22,40,8.5],
+  role:[7,35,56,4.7],
+  affiliation:[7,44,56,3.8],
+  phone:[7,35,56,4.7],
+  company:[7,65,58,5.5],
+  companyEn:[7,65,58,5.5],
+  address:[7,74,58,3.6],
+  addressEn:[7,74,58,3.25],
+  email:[7,81.5,58,3.8],
+  qr:[68.9,50,15.2,26.6],
+  website:[62,79,28,3.6],
+  slogan:[7,96,86,2.5],
 };
-const DEFAULT_WORDMARK = /*__DEFAULT_WORDMARK__*/ '';
+const BUSINESS_WORDMARK = /*__BUSINESS_WORDMARK__*/ '';
+const DEFAULT_SIDE_LOGO = /*__DEFAULT_SIDE_LOGO__*/ '';
 const DEFAULT_LOGO = /*__DEFAULT_LOGO__*/ '';
 const DEFAULT_REGULAR_LOGO = /*__DEFAULT_REGULAR_LOGO__*/ '';
 const DEFAULT_QR = /*__DEFAULT_QR__*/ '';
 const DEFAULTS = {
   business:{...BRAND,ink:'#e7be79',muted:'#e7be79',accent:'#e7be79',radius:0,background:'',logo:DEFAULT_LOGO,qr:DEFAULT_QR,layout:DEFAULT_LAYOUT},
-  regular:{...BRAND,ink:'#242424',muted:'#575757',accent:'#404040',radius:68,background:'',logo:DEFAULT_REGULAR_LOGO,qr:DEFAULT_QR,layout:DEFAULT_LAYOUT}
+  regular:{...BRAND,ink:'#242424',muted:'#575757',accent:'#404040',radius:0,background:'',logo:DEFAULT_REGULAR_LOGO,qr:DEFAULT_QR,layout:DEFAULT_LAYOUT}
 };
 const TEMPLATES = /*__TEMPLATES__*/ null;
 // Keep backups containing only the original two styles compatible.
 function withTemplateDefaults(source=DEFAULTS){
   const regular=source.regular??DEFAULTS.regular;
   return {...DEFAULTS,...source,brandRed:source.brandRed??{
-    ...regular,ink:'#ffffff',muted:'#ffe3e8',accent:'#ffffff',background:'',logo:DEFAULT_LOGO,
+    ...regular,ink:'#ffffff',muted:'#ffe3e8',accent:'#ffffff',radius:0,background:'',logo:DEFAULT_LOGO,
     layout:structuredClone(regular.layout)
   }};
 }
@@ -100,7 +109,7 @@ function demoBackground(ctx, mode, width=WIDTH) {
 function setFont(ctx,weight,size){
   ctx.font=weight+' '+size+'px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
 }
-function writeLine(ctx,value,box,color,weight) {
+function writeLine(ctx,value,box,color,weight,after=null) {
   if(!value) return;
   const [x,y,width,height]=box;
   const size=HEIGHT*height/100, max=WIDTH*width/100;
@@ -109,7 +118,10 @@ function writeLine(ctx,value,box,color,weight) {
   if(measured>max) setFont(ctx,weight,Math.floor(size*max/measured));
   ctx.fillStyle=color;
   ctx.textBaseline='top';
-  ctx.fillText(value,WIDTH*x/100,HEIGHT*y/100);
+  const metrics=ctx.measureText(value);
+  const top=after?after.bottom+after.gap+metrics.actualBoundingBoxAscent:HEIGHT*y/100;
+  ctx.fillText(value,WIDTH*x/100,top);
+  return {top:top-metrics.actualBoundingBoxAscent,bottom:top+metrics.actualBoundingBoxDescent};
 }
 // Fit name and optional suffix together, retaining a smaller suffix and shared baseline.
 function writeName(ctx,name,suffix,box,color,suffixHeight,suffixColor=color,gapRatio=.24){
@@ -190,7 +202,7 @@ async function renderCard(ctx, mode, template, data, language='zh') {
   const company=language==='en'?template.companyEn:template.company;
   const address=language==='en'?template.addressEn:template.address;
   const slogan=language==='en'?template.sloganEn:template.slogan;
-  const [background,logo,qr,wordmark]=await Promise.all([getImage(template.background),getImage(template.logo),getImage(template.qr),mode==='regular'?getImage(DEFAULT_WORDMARK):null]);
+  const [background,logo,qr,sideLogo]=await Promise.all([getImage(template.background),getImage(template.logo),getImage(template.qr),getImage(DEFAULT_SIDE_LOGO)]);
   const size=cardDimensions(mode);
   ctx.clearRect(0,0,size.width,size.height);
   ctx.save();
@@ -199,17 +211,17 @@ async function renderCard(ctx, mode, template, data, language='zh') {
   demoBackground(ctx,mode,size.width);
   if(background) fitImage(ctx,background,0,0,size.width,size.height,true);
   ctx.translate((size.width-WIDTH)/2,0);
-  if(wordmark){
+  if(sideLogo){
     // Preserve the supplied logo contours and alpha while tinting only the artwork.
-    const mark=document.createElement('canvas');mark.width=1160;mark.height=132;
+    const mark=document.createElement('canvas');mark.width=330;mark.height=370;
     const markCtx=mark.getContext('2d');
-    markCtx.drawImage(wordmark,62,90,1160,132,0,0,1160,132);
+    markCtx.drawImage(sideLogo,98,63,330,370,0,0,330,370);
     markCtx.globalCompositeOperation='source-in';
-    markCtx.fillStyle='#fbe8eb';markCtx.fillRect(0,0,mark.width,mark.height);
-    const length=HEIGHT,thickness=length*mark.height/mark.width;
-    ctx.save();ctx.translate(WIDTH-thickness/2,HEIGHT/2);ctx.rotate(-Math.PI/2);
-    ctx.imageSmoothingQuality='high';
-    ctx.drawImage(mark,-length/2,-thickness/2,length,thickness);ctx.restore();
+    markCtx.fillStyle=mode==='business'?'#8b754b':mode==='brandRed'?'#ffffff':'#fbe8eb';markCtx.fillRect(0,0,mark.width,mark.height);
+    const sideHeight=HEIGHT*.94,sideWidth=sideHeight*mark.width/mark.height;
+    ctx.save();ctx.imageSmoothingQuality='high';
+    if(mode==='brandRed') ctx.globalAlpha=.12;
+    ctx.drawImage(mark,WIDTH*.88-sideWidth/2,(HEIGHT-sideHeight)/2,sideWidth,sideHeight);ctx.restore();
   }
   const l=template.layout;
   const box = ([x,y,w,h]) => [WIDTH*x/100,HEIGHT*y/100,WIDTH*w/100,HEIGHT*h/100];
@@ -252,34 +264,33 @@ async function renderCard(ctx, mode, template, data, language='zh') {
   writeName(ctx,data.name,data.nameTitle,l.name,template.ink,l.role[3]);
   writeName(ctx,data.role,data.phone,l.role,template.accent,l.role[3],template.ink,.8);
   const companyBox=language==='en'?(l.companyEn??l.company):l.company;
-  writeLine(ctx,company,companyBox,template.ink,'400');
+  const companyBounds=writeLine(ctx,company,companyBox,template.ink,'400');
   writeParagraphs(ctx,data.affiliation,l.affiliation,template.accent,'400',Math.max(1,companyBox[1]-l.affiliation[1]-1.5));
-  const websiteBox=l.website??DEFAULT_LAYOUT.website;
-  const websiteSize=HEIGHT*websiteBox[3]/100;
-  const qrCenter=WIDTH*l.qr[0]/100+Math.min(WIDTH*l.qr[2]/100,HEIGHT*l.qr[3]/100)/2;
-  setFont(ctx,'400',websiteSize);
-  ctx.save();ctx.fillStyle=template.ink;ctx.textBaseline='top';ctx.textAlign='center';
-  ctx.fillText('www.matdao.com',qrCenter,HEIGHT*websiteBox[1]/100,WIDTH*websiteBox[2]/100);ctx.restore();
-  ctx.save();ctx.fillStyle=template.accent;ctx.textBaseline='top';ctx.textAlign='center';
-  setFont(ctx,'400',Math.floor(HEIGHT*l.affiliation[3]/100));
-  ctx.fillText(data.email,qrCenter,HEIGHT*l.email[1]/100,WIDTH*l.email[2]/100);ctx.restore();
-  writeLine(ctx,(language==='en'?'Address: ':'地址：')+address.replace(/\s*\r?\n\s*/g,' ').replace(/^(?:地址[：:]\s*|Address:\s*)/i,''),language==='en'?(l.addressEn??l.address):l.address,template.muted,'400');
+  const emailLabel=data.email?(language==='en'?'Email: ':'邮箱：')+data.email.replace(/^(?:邮箱[：:]\s*|Email:\s*)/i,''):'';
+  const contactGap=HEIGHT*.024;
+  const addressBounds=writeLine(ctx,(language==='en'?'Address: ':'地址：')+address.replace(/\s*\r?\n\s*/g,' ').replace(/^(?:地址[：:]\s*|Address:\s*)/i,''),language==='en'?(l.addressEn??l.address):l.address,template.muted,'400',companyBounds?{bottom:companyBounds.bottom,gap:contactGap}:null);
+  const emailBounds=writeLine(ctx,emailLabel,[l.email[0],l.email[1],l.email[2],l.affiliation[3]],template.muted,'400',addressBounds?{bottom:addressBounds.bottom,gap:contactGap}:null);
   writeLine(ctx,slogan,l.slogan,template.muted,'400');
-  const [qrX,qrY,qrWidth,qrHeight]=box(l.qr);
+  const [qrBoxX,qrBoxY,qrWidth,qrHeight]=box(l.qr);
   const qrSize=Math.min(qrWidth,qrHeight);
-  ctx.fillStyle='#ffffff';
-  round(ctx,qrX,qrY,qrSize,qrSize,12);
-  ctx.fill();
-  ctx.strokeStyle=template.accent;
-  ctx.lineWidth=4;
-  ctx.stroke();
+  const qrX=qrBoxX,qrY=qrBoxY;
+  const qrPaper=mode==='business'?'#f3f0e9':'#ffffff';
+  ctx.fillStyle=qrPaper;
+  ctx.fillRect(qrX,qrY,qrSize,qrSize);
   // This fixed QR has 29 modules. Reserve a four-module quiet zone per side.
   const inset=template.qr===DEFAULT_QR?qrSize*4/37:Math.max(10,qrSize*.07);
-  ctx.fillStyle='#ffffff';
+  ctx.fillStyle=qrPaper;
   ctx.fillRect(qrX+inset,qrY+inset,qrSize-2*inset,qrSize-2*inset);
   if(qr){
     ctx.imageSmoothingEnabled=false;
-    fitImage(ctx,qr,qrX+inset,qrY+inset,qrSize-2*inset,qrSize-2*inset);
+    let qrArtwork=qr;
+    if(mode==='business'){
+      const softenedQr=document.createElement('canvas');softenedQr.width=qr.width;softenedQr.height=qr.height;
+      const softenedCtx=softenedQr.getContext('2d');softenedCtx.drawImage(qr,0,0);
+      softenedCtx.globalCompositeOperation='multiply';softenedCtx.fillStyle=qrPaper;
+      softenedCtx.fillRect(0,0,softenedQr.width,softenedQr.height);qrArtwork=softenedQr;
+    }
+    fitImage(ctx,qrArtwork,qrX+inset,qrY+inset,qrSize-2*inset,qrSize-2*inset);
     ctx.imageSmoothingEnabled=true;
   }else{
     ctx.save();
@@ -292,6 +303,10 @@ async function renderCard(ctx, mode, template, data, language='zh') {
     ctx.fillText(language==='en'?'PLACEHOLDER':'待上传',qrX+qrSize/2,qrY+qrSize*.64);
     ctx.restore();
   }
+  const websiteBox=l.website??DEFAULT_LAYOUT.website;
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=template.muted;
+  setFont(ctx,'400',HEIGHT*websiteBox[3]/100);
+  ctx.fillText('www.matdao.com',qrX+qrSize/2,HEIGHT*websiteBox[1]/100,WIDTH*websiteBox[2]/100);ctx.restore();
   ctx.restore();
 }
 function makeRenderer(canvas){
