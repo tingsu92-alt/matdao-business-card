@@ -12,12 +12,13 @@ const BRAND = {
   slogan:'',sloganEn:'',
 };
 const DEFAULT_LAYOUT = {
-  logo:[7,9,40.48,7.92], name:[7,44,56,8.5], role:[7,57,56,4.7],
-  company:[7,69,56,4.1], affiliation:[7,76,56,3.5],
-  phone:[65,59,28,3.85], email:[65,65,28,3.6],
-  address:[65,72,28,3.6], addressEn:[65,72,28,3.25],
-  slogan:[7,96,86,2.5], qr:[65,35,10.5,18.4],
+  logo:[7,9,40.48,7.92], name:[7,35,56,8.5], role:[7,48,56,4.7],
+  company:[7,74,56,5.5], companyEn:[7,78,56,5.5], affiliation:[7,57,56,3.8],
+  phone:[7,58,56,3.6], website:[62,62.5,28,3.85], email:[62,69,28,3.8],
+  address:[7,82,86,3.6], addressEn:[7,86,86,3.25],
+  slogan:[7,96,86,2.5], qr:[68.49,38.5,11.025,19.32],
 };
+const DEFAULT_WORDMARK = /*__DEFAULT_WORDMARK__*/ '';
 const DEFAULT_LOGO = /*__DEFAULT_LOGO__*/ '';
 const DEFAULT_REGULAR_LOGO = /*__DEFAULT_REGULAR_LOGO__*/ '';
 const DEFAULT_QR = /*__DEFAULT_QR__*/ '';
@@ -110,6 +111,27 @@ function writeLine(ctx,value,box,color,weight) {
   ctx.textBaseline='top';
   ctx.fillText(value,WIDTH*x/100,HEIGHT*y/100);
 }
+// Fit name and optional suffix together, retaining a smaller suffix and shared baseline.
+function writeName(ctx,name,suffix,box,color,suffixHeight,suffixColor=color,gapRatio=.24){
+  if(!suffix||!name){writeLine(ctx,name,box,color,'400');return;}
+  const [x,y,width,height]=box;
+  const size=HEIGHT*height/100,max=WIDTH*width/100;
+  const suffixSize=Math.floor(HEIGHT*suffixHeight/100),gap=size*gapRatio;
+  setFont(ctx,'400',size);
+  const nameWidth=ctx.measureText(name).width;
+  setFont(ctx,'400',suffixSize);
+  const suffixWidth=ctx.measureText(suffix).width;
+  const scale=Math.min(1,max/(nameWidth+gap+suffixWidth));
+  ctx.save();ctx.fillStyle=color;ctx.textBaseline='alphabetic';
+  setFont(ctx,'400',size*scale);
+  const metrics=ctx.measureText(name);
+  const baseline=HEIGHT*y/100+(metrics.actualBoundingBoxAscent||size*scale*.8);
+  ctx.fillText(name,WIDTH*x/100,baseline);
+  setFont(ctx,'400',suffixSize*scale);
+  ctx.fillStyle=suffixColor;
+  ctx.fillText(suffix,WIDTH*x/100+(nameWidth+gap)*scale,baseline);
+  ctx.restore();
+}
 const wordSegmenter=new Intl.Segmenter('en',{granularity:'word'});
 function wrapLines(ctx,paragraph,maxWidth){
   const segments=/[\p{Script=Han}]/u.test(paragraph)
@@ -168,7 +190,7 @@ async function renderCard(ctx, mode, template, data, language='zh') {
   const company=language==='en'?template.companyEn:template.company;
   const address=language==='en'?template.addressEn:template.address;
   const slogan=language==='en'?template.sloganEn:template.slogan;
-  const [background,logo,qr]=await Promise.all([getImage(template.background),getImage(template.logo),getImage(template.qr)]);
+  const [background,logo,qr,wordmark]=await Promise.all([getImage(template.background),getImage(template.logo),getImage(template.qr),mode==='regular'?getImage(DEFAULT_WORDMARK):null]);
   const size=cardDimensions(mode);
   ctx.clearRect(0,0,size.width,size.height);
   ctx.save();
@@ -177,6 +199,18 @@ async function renderCard(ctx, mode, template, data, language='zh') {
   demoBackground(ctx,mode,size.width);
   if(background) fitImage(ctx,background,0,0,size.width,size.height,true);
   ctx.translate((size.width-WIDTH)/2,0);
+  if(wordmark){
+    // Preserve the supplied logo contours and alpha while tinting only the artwork.
+    const mark=document.createElement('canvas');mark.width=1160;mark.height=132;
+    const markCtx=mark.getContext('2d');
+    markCtx.drawImage(wordmark,62,90,1160,132,0,0,1160,132);
+    markCtx.globalCompositeOperation='source-in';
+    markCtx.fillStyle='#fbe8eb';markCtx.fillRect(0,0,mark.width,mark.height);
+    const length=HEIGHT,thickness=length*mark.height/mark.width;
+    ctx.save();ctx.translate(WIDTH-thickness/2,HEIGHT/2);ctx.rotate(-Math.PI/2);
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(mark,-length/2,-thickness/2,length,thickness);ctx.restore();
+  }
   const l=template.layout;
   const box = ([x,y,w,h]) => [WIDTH*x/100,HEIGHT*y/100,WIDTH*w/100,HEIGHT*h/100];
   if(logo){
@@ -215,13 +249,21 @@ async function renderCard(ctx, mode, template, data, language='zh') {
     ctx.stroke();
     writeLine(ctx,language==='en'?'MATDAO':'新材道',[(x+s*1.32)/WIDTH*100,y/HEIGHT*100+h/HEIGHT*22,(w-s*1.32)/WIDTH*100,l.logo[3]*.42],template.ink,'400');
   }
-  writeLine(ctx,data.name,l.name,template.ink,'400');
-  writeParagraphs(ctx,data.role,l.role,template.accent,'400',9);
-  writeLine(ctx,company,l.company,template.ink,'400');
-  writeParagraphs(ctx,data.affiliation,l.affiliation,template.muted,'400',Math.max(1,l.slogan[1]-l.affiliation[1]-1));
-  writeLine(ctx,data.phone,l.phone,template.ink,'400');
-  writeLine(ctx,data.email,l.email,template.ink,'400');
-  writeParagraphs(ctx,address,language==='en'?(l.addressEn??l.address):l.address,template.muted,'400',28);
+  writeName(ctx,data.name,data.nameTitle,l.name,template.ink,l.role[3]);
+  writeName(ctx,data.role,data.phone,l.role,template.accent,l.role[3],template.ink,.8);
+  const companyBox=language==='en'?(l.companyEn??l.company):l.company;
+  writeLine(ctx,company,companyBox,template.ink,'400');
+  writeParagraphs(ctx,data.affiliation,l.affiliation,template.accent,'400',Math.max(1,companyBox[1]-l.affiliation[1]-1.5));
+  const websiteBox=l.website??DEFAULT_LAYOUT.website;
+  const websiteSize=HEIGHT*websiteBox[3]/100;
+  const qrCenter=WIDTH*l.qr[0]/100+Math.min(WIDTH*l.qr[2]/100,HEIGHT*l.qr[3]/100)/2;
+  setFont(ctx,'400',websiteSize);
+  ctx.save();ctx.fillStyle=template.ink;ctx.textBaseline='top';ctx.textAlign='center';
+  ctx.fillText('www.matdao.com',qrCenter,HEIGHT*websiteBox[1]/100,WIDTH*websiteBox[2]/100);ctx.restore();
+  ctx.save();ctx.fillStyle=template.accent;ctx.textBaseline='top';ctx.textAlign='center';
+  setFont(ctx,'400',Math.floor(HEIGHT*l.affiliation[3]/100));
+  ctx.fillText(data.email,qrCenter,HEIGHT*l.email[1]/100,WIDTH*l.email[2]/100);ctx.restore();
+  writeLine(ctx,(language==='en'?'Address: ':'地址：')+address.replace(/\s*\r?\n\s*/g,' ').replace(/^(?:地址[：:]\s*|Address:\s*)/i,''),language==='en'?(l.addressEn??l.address):l.address,template.muted,'400');
   writeLine(ctx,slogan,l.slogan,template.muted,'400');
   const [qrX,qrY,qrWidth,qrHeight]=box(l.qr);
   const qrSize=Math.min(qrWidth,qrHeight);

@@ -19,6 +19,7 @@
 <form id="card-form" class="form-body" novalidate>
 <div class="fields bilingual-fields">
 <label><span>中文姓名</span><input name="name" placeholder="请输入中文姓名" maxlength="30" autocomplete="name" required></label>
+<label><span>称谓</span><input name="nameTitle" placeholder="如：博士" maxlength="20" autocomplete="off"></label>
 <div class="role-field"><label for="role"><span>中文职位</span></label><input id="role" name="role" placeholder="多个职位请用空格分隔" maxlength="80" autocomplete="organization-title" required></div>
 <label><span>电话</span><input name="phone" type="tel" placeholder="请输入联系电话" maxlength="36" autocomplete="tel" required></label>
 <label><span>邮箱</span><input name="email" type="email" placeholder="请输入工作邮箱" maxlength="110" autocomplete="email" required></label>
@@ -32,7 +33,7 @@
 <details id="english-fields" class="optional-fields">
 <summary>英文信息 <span>选填 · 仅制作英文名片时填写</span></summary>
 <div class="fields language-fields">
-<label><span>英文姓名</span><input name="nameEn" placeholder="请输入英文姓名" maxlength="60" autocomplete="off"></label>
+<div class="name-fields"><label><span>英文姓名</span><input name="nameEn" placeholder="请输入英文姓名" maxlength="60" autocomplete="off"></label><label><span>英文博士头衔（选填）</span><input name="nameTitleEn" placeholder="如：PhD" maxlength="30" autocomplete="off"></label></div>
 <div class="role-field"><label for="role-en"><span>英文职位</span></label><input id="role-en" name="roleEn" placeholder="多个职位请用空格分隔" maxlength="100"></div>
 <label class="contact"><span>其他信息（英文）</span><textarea name="affiliationEn" rows="2" maxlength="420" placeholder="Enter other information on separate lines" lang="en">Chair of the New Materials Task Force, Trusted Data Space Development Alliance</textarea></label>
 </div>

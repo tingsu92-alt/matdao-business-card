@@ -11,15 +11,15 @@ const idle = '';
 let mode='regular';
 const editedEnglish=new Set();
 const DRAFT_KEY='matdao-card:employee-draft:v1';
-const DRAFT_FIELDS=['name','role','phone','email','affiliation','nameEn','roleEn','affiliationEn'];
+const DRAFT_FIELDS=['name','nameTitle','nameTitleEn','role','phone','email','affiliation','nameEn','roleEn','affiliationEn'];
 
 function field(key){return form.elements.namedItem(key);}
 function value(key){return field(key).value.trim();}
 function values(language){
   const [name,role]=names[language];
-  return {name:value(name),role:value(role),affiliation:value(affiliations[language]),phone:value('phone'),email:value('email')};
+  return {name:value(name),nameTitle:value(language==='en'?'nameTitleEn':'nameTitle'),role:value(role),affiliation:value(affiliations[language]),phone:value('phone'),email:value('email')};
 }
-function hasEnglish(){return Boolean(value('nameEn')||value('roleEn')||(editedEnglish.has('affiliationEn')&&value('affiliationEn')));}
+function hasEnglish(){return $('english-fields').open&&Boolean(value('nameEn')||value('nameTitleEn')||value('roleEn')||(editedEnglish.has('affiliationEn')&&value('affiliationEn')));}
 function selected(){return hasEnglish()?['zh','en']:['zh'];}
 function status(message,style=''){
   $('form-status').textContent=message;
@@ -29,7 +29,7 @@ function status(message,style=''){
 function saveDraft(){
   try{
     const fields=Object.fromEntries(DRAFT_FIELDS.map(key=>[key,field(key).value]));
-    localStorage.setItem(DRAFT_KEY,JSON.stringify({version:1,fields,englishEdited:[...editedEnglish],englishOpen:$('english-fields').open}));
+    localStorage.setItem(DRAFT_KEY,JSON.stringify({version:1,fields,englishEdited:[...editedEnglish]}));
     $('draft-status').textContent='已自动保存在当前浏览器';
     $('clear-draft').disabled=false;
   }catch{
@@ -50,7 +50,7 @@ function restoreDraft(){
         if(['nameEn','roleEn','affiliationEn'].includes(key)) editedEnglish.add(key);
       }
     }
-    $('english-fields').open=draft.englishOpen===true||hasEnglish();
+    $('english-fields').open=false;
     $('clear-draft').disabled=false;
     $('draft-status').textContent='已恢复上次填写的信息（当前浏览器）';
   }catch{
@@ -83,7 +83,7 @@ function preview(){
     if(language==='en'&&!bilingual) continue;
     const data=values(language);
     const demo=!data.name&&!data.role;
-    void renderPreview(language,mode,exportFormat,demo?{...sample[language],affiliation:data.affiliation,phone:data.phone||sample[language].phone,email:data.email||sample[language].email}:data);
+    void renderPreview(language,mode,exportFormat,demo?{...sample[language],nameTitle:data.nameTitle,affiliation:data.affiliation,phone:data.phone||sample[language].phone,email:data.email||sample[language].email}:data);
   }
 }
 function check(languages){
@@ -110,6 +110,7 @@ form.addEventListener('input',event=>{
   preview();
 });
 form.addEventListener('submit',event=>event.preventDefault());
+$('english-fields').addEventListener('toggle',()=>preview());
 bindSwitch(next=>{mode=next;preview();});
 document.querySelectorAll('[data-format]').forEach(button=>button.addEventListener('click',()=>{
   exportFormat=button.dataset.format;
